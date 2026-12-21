@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI with GitHub Actions and Docker</title>
+<meta name="claude:search" content="A DevOps lab notebook that teaches continuous integration with GitHub Actions and Docker, one concept at a time with a diagram followed by a hands-on task. Students build a static website pipeline that lints, tests, uploads an artifact, builds a Docker image, logs in with a GitHub Secret and pushes to Docker Hub. Includes pipeline simulators, checklists, troubleshooting and a short quiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e8e9f3);--mut:light-dark(#596070,#9ea4b8);--acc:light-dark(#1d2bd8,#8d97ff);--accbg:light-dark(#eef0ff,#161a3d);--card:light-dark(#f4f5f8,#151726);--line:light-dark(#d6d9e1,#2b2e45);--ok:light-dark(#137a3a,#4ade80);--okbg:light-dark(#e8f6ed,#10291b);--bad:light-dark(#c02626,#f87171);--badbg:light-dark(#fdecec,#2e1416);--warn:light-dark(#a85a06,#fbbf24);--dk:light-dark(#0369a1,#38bdf8);--dkbg:light-dark(#e6f4fb,#0c2233);--sec:light-dark(#7a2e8e,#d79be6);--secbg:light-dark(#f6ebf9,#271530);--hero:light-dark(#1d2bd8,#141a63);--code:#10132a;--codeink:#e6e8f5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.92em}html{scroll-padding-top:72px}
+a{color:var(--acc)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+svg.dg{width:100%;height:auto;display:block}
+svg text{font-family:Inter,"Segoe UI",sans-serif;font-size:13px;fill:currentColor}
+.bx{fill:var(--card);stroke:var(--line);stroke-width:1.5}.bxa{fill:var(--accbg);stroke:var(--acc);stroke-width:1.5}.bxd{fill:var(--dkbg);stroke:var(--dk);stroke-width:1.5}.bxs{fill:var(--secbg);stroke:var(--sec);stroke-width:1.5}.bxok{fill:var(--okbg);stroke:var(--ok);stroke-width:1.5}.bxbad{fill:var(--badbg);stroke:var(--bad);stroke-width:1.5}.bxc{fill:var(--code)}
+.ln{stroke:currentColor;stroke-width:1.6;fill:none}.lna{stroke:var(--acc);stroke-width:1.8;fill:none}.lnok{stroke:var(--ok);stroke-width:1.8;fill:none}.lnbad{stroke:var(--bad);stroke-width:1.8;fill:none}.lnd{stroke:var(--dk);stroke-width:1.8;fill:none}.lns{stroke:var(--sec);stroke-width:1.8;fill:none}.dash{stroke-dasharray:5 4}
+svg .b{font-weight:600}svg .sm{font-size:11.5px}svg .lg{font-size:15px}svg .mono{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:12px}svg .tm{fill:var(--mut)}svg .ta{fill:var(--acc)}svg .tok{fill:var(--ok)}svg .tbad{fill:var(--bad)}svg .td{fill:var(--dk)}svg .ts{fill:var(--sec)}svg .tc{fill:var(--codeink)}svg .mid{text-anchor:middle}svg .end{text-anchor:end}
+.mk{fill:var(--ink)}.mka{fill:var(--acc)}.mkw{fill:#fff}.mkok{fill:var(--ok)}.mkbad{fill:var(--bad)}.mkd{fill:var(--dk)}.mks{fill:var(--sec)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:600}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk" d="M0,1 L10,5 L0,9 z"/></marker>
+<marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mka" d="M0,1 L10,5 L0,9 z"/></marker>
+<marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mkw" d="M0,1 L10,5 L0,9 z"/></marker>
+<marker id="ahok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mkok" d="M0,1 L10,5 L0,9 z"/></marker>
+<marker id="ahbad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mkbad" d="M0,1 L10,5 L0,9 z"/></marker>
+<marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mkd" d="M0,1 L10,5 L0,9 z"/></marker>
+<marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mks" d="M0,1 L10,5 L0,9 z"/></marker>
+</defs></svg>
+
+<style>
+.hero{background:var(--hero);color:#fff;padding:36px 0 26px}
+.hero h1{font-size:clamp(32px,5vw,50px);color:#fff}
+.hero .sub{margin:10px 0 20px;max-width:70ch;color:rgba(255,255,255,.85);font-size:17px}
+.hero figure{margin:0;overflow-x:auto}@media(max-width:900px){.hero svg.dg{min-width:860px}}.hero figcaption{font-size:14px;color:rgba(255,255,255,.8);margin-top:8px}
+.hb{fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.75);stroke-width:1.5}.hc{fill:#fff}.hl{stroke:#fff;stroke-width:1.6;fill:none}
+.hero svg text{fill:#fff}.hero svg .hct{fill:#1d2bd8}.hero svg .htm{fill:rgba(255,255,255,.78)}
+:root[data-theme=dark] .hero svg .hct{fill:#141a63}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hero svg .hct{fill:#141a63}}
+.hero svg .bdg{fill:#fff}.hero svg .bdgt{fill:#1d2bd8;font-weight:700;font-size:12px;text-anchor:middle}
+</style>
+<header class="hero">
+<div class="wrap">
+<h1>CI with GitHub Actions and Docker</h1>
+<p class="sub">DevOps Fundamentals lab notebook. Learn one idea, see it as a picture, then do it straight away. By the end, every push to your repo is checked, tested and shipped to Docker Hub as an image.</p>
+<figure>
+<svg class="dg" viewBox="0 0 1100 340" role="img" aria-label="The pipeline you will build: your PC pushes to GitHub, GitHub Actions runs ci.yml (check code, unit test, build, artifact) and docker.yml (checkout, docker build, log in with a secret, push), and the image lands on Docker Hub where anyone can pull it.">
+<rect class="hb" x="10" y="120" width="150" height="96" rx="12"/>
+<text class="b lg mid" x="85" y="156">Your lab PC</text><text class="htm mid" x="85" y="178">VS Code · Git</text><text class="htm mid sm" x="85" y="198">Windows</text>
+<line class="hl" x1="160" y1="168" x2="210" y2="168" marker-end="url(#ahw)"/><text class="mid sm" x="186" y="158">git push</text>
+<rect class="hb" x="214" y="120" width="150" height="96" rx="12"/>
+<text class="b lg mid" x="289" y="156">GitHub repo</text><text class="htm mid" x="289" y="178">static-web-ci</text><text class="htm mid sm" x="289" y="198">pull requests</text>
+<line class="hl" x1="364" y1="146" x2="410" y2="146" marker-end="url(#ahw)"/><text class="mid sm" x="388" y="137">starts</text>
+<rect class="hb" x="414" y="14" width="458" height="286" rx="16" stroke-dasharray="6 4"/>
+<text class="b lg" x="440" y="42">GitHub Actions · runs in the cloud</text>
+<text class="htm sm" x="434" y="72">ci.yml · every push and pull request</text>
+<g>
+<rect class="hc" x="434" y="84" width="96" height="52" rx="8"/><text class="hct b mid" x="482" y="105">Check code</text><text class="hct mid sm" x="482" y="123">static analysis</text>
+<rect class="hc" x="544" y="84" width="96" height="52" rx="8"/><text class="hct b mid" x="592" y="105">Unit test</text><text class="hct mid sm" x="592" y="123">node --test</text>
+<rect class="hc" x="654" y="84" width="96" height="52" rx="8"/><text class="hct b mid" x="702" y="105">Build</text><text class="hct mid sm" x="702" y="123">dist folder</text>
+<rect class="hc" x="764" y="84" width="96" height="52" rx="8"/><text class="hct b mid" x="812" y="105">Artifact</text><text class="hct mid sm" x="812" y="123">website.zip</text>
+<line class="hl" x1="530" y1="110" x2="542" y2="110" marker-end="url(#ahw)"/><line class="hl" x1="640" y1="110" x2="652" y2="110" marker-end="url(#ahw)"/><line class="hl" x1="750" y1="110" x2="762" y2="110" marker-end="url(#ahw)"/>
+</g>
+<rect class="hb" x="434" y="150" width="190" height="28" rx="14"/><text class="sm" x="450" y="169">✓ status check on the PR</text>
+<path class="hl" d="M434,164 C404,164 398,196 368,196" marker-end="url(#ahw)"/>
+<g>
+<rect class="hc" x="434" y="206" width="96" height="52" rx="8"/><text class="hct b mid" x="482" y="227">Checkout</text><text class="hct mid sm" x="482" y="245">get the code</text>
+<rect class="hc" x="544" y="206" width="96" height="52" rx="8"/><text class="hct b mid" x="592" y="227">docker build</text><text class="hct mid sm" x="592" y="245">latest + SHA</text>
+<rect class="hc" x="654" y="206" width="96" height="52" rx="8"/><text class="hct b mid" x="702" y="227">Log in</text><text class="hct mid sm" x="702" y="245">token = secret</text>
+<rect class="hc" x="764" y="206" width="96" height="52" rx="8"/><text class="hct b mid" x="812" y="227">Push</text><text class="hct mid sm" x="812" y="245">to Docker Hub</text>
+<line class="hl" x1="530" y1="232" x2="542" y2="232" marker-end="url(#ahw)"/><line class="hl" x1="640" y1="232" x2="652" y2="232" marker-end="url(#ahw)"/><line class="hl" x1="750" y1="232" x2="762" y2="232" marker-end="url(#ahw)"/>
+</g>
+<text class="htm sm" x="434" y="284">docker.yml · when main changes or a version tag is pushed</text>
+<rect class="hb" x="902" y="40" width="188" height="92" rx="12"/>
+<rect class="hc" x="918" y="58" width="13" height="10" rx="2"/><path class="hl" d="M920.5,58 v-3 a4,4 0 0 1 8,0 v3" stroke-width="1.8"/>
+<text class="b" x="940" y="68">GitHub Secret</text><text class="mono" x="918" y="94">DOCKERHUB_TOKEN</text><text class="htm sm" x="918" y="116">shown in logs as ***</text>
+<path class="hl" d="M996,132 V184 H702 V202" marker-end="url(#ahw)"/>
+<line class="hl" x1="860" y1="232" x2="900" y2="232" marker-end="url(#ahw)"/><text class="mid sm" x="880" y="224">push</text>
+<rect class="hb" x="902" y="196" width="188" height="80" rx="12"/>
+<text class="b lg mid" x="996" y="222">Docker Hub</text><text class="mono mid" x="996" y="244">you/static-web</text><text class="htm mid sm" x="996" y="264">latest · SHA · v1.0.0</text>
+<line class="hl" x1="996" y1="276" x2="996" y2="292" marker-end="url(#ahw)"/>
+<rect class="hb" x="902" y="294" width="188" height="38" rx="19"/><text class="mid sm" x="996" y="318">docker pull · runs anywhere</text>
+<circle class="bdg" cx="436" cy="84" r="11"/><text class="bdgt" x="436" y="88">1</text>
+<circle class="bdg" cx="414" cy="14" r="11"/><text class="bdgt" x="414" y="18">2</text>
+<circle class="bdg" cx="630" cy="164" r="11"/><text class="bdgt" x="630" y="168">3</text>
+<circle class="bdg" cx="860" cy="84" r="11"/><text class="bdgt" x="860" y="88">4</text>
+<circle class="bdg" cx="436" cy="206" r="11"/><text class="bdgt" x="436" y="210">5</text>
+<circle class="bdg" cx="1090" cy="196" r="11"/><text class="bdgt" x="1090" y="200">6</text>
+<circle class="bdg" cx="860" cy="206" r="11"/><text class="bdgt" x="860" y="210">7</text>
+<rect class="bdg" x="1072" y="29" width="36" height="22" rx="11"/><text class="bdgt" x="1090" y="44">8·9</text>
+</svg>
+<figcaption>What you will build today. The white numbers match the sections below.</figcaption>
+</figure>
+</div>
+</header>
+
+<style>
+nav.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;gap:6px;align-items:center;padding-block:8px}
+nav.top .scroll{display:flex;gap:4px;flex:1;white-space:nowrap;scrollbar-width:thin}
+nav.top a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;padding:6px 10px;border-radius:8px}
+nav.top a:hover,nav.top a:focus-visible{background:var(--accbg);color:var(--acc)}
+.prog{flex:none;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px}
+.prog .bar{width:90px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.prog .bar i{display:block;height:100%;width:0;background:var(--ok)}
+@media(max-width:900px){nav.top{position:static}}
+</style>
+<nav class="top" aria-label="Sections"><div class="wrap">
+<div class="scroll">
+<a href="#start">Start</a><a href="#s1">1 Build</a><a href="#s2">2 Actions</a><a href="#s3">3 Checks</a><a href="#s4">4 CI recap</a><a href="#s5">5 Docker in CI</a><a href="#s6">6 Tags</a><a href="#s7">7 Docker steps</a><a href="#s8">8 Secrets</a><a href="#s9">9 Token</a><a href="#s10">10 Run it</a><a href="#s11">11 Release</a><a href="#wrap">Wrap-up</a>
+</div>
+<div class="prog"><span id="progtxt">0 / 0</span><span class="bar"><i id="progbar"></i></span></div>
+</div></nav>
+
+<style>
+main section{padding:44px 0 8px;border-bottom:1px solid var(--line)}
+main h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.num{color:var(--acc)}
+.lead{font-size:17px;max-width:70ch;margin:8px 0 18px}
+.learn{margin-bottom:22px}
+.learn p,.learn li{max-width:72ch}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+.tag.l{background:var(--accbg);color:var(--acc)}.tag.d{background:var(--okbg);color:var(--ok)}
+figure.fig{margin:18px 0}figure.fig figcaption{font-size:14px;color:var(--mut);margin-top:6px;max-width:72ch}
+.analogy{background:var(--accbg);border-radius:12px;padding:12px 16px;margin:14px 0;max-width:72ch}
+.analogy b{color:var(--acc)}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+.do{background:var(--card);border-radius:16px;padding:20px 22px 10px;margin:8px 0 30px}
+.do h3{font-size:24px;margin-bottom:6px}
+.do .goal{color:var(--mut);margin:0 0 12px}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:st}
+ol.steps>li{counter-increment:st;position:relative;padding:12px 0 12px 46px;border-top:1px solid var(--line)}
+ol.steps>li::before{content:counter(st);position:absolute;left:0;top:12px;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+ol.steps>li.done::before{content:"✓";background:var(--ok)}
+.ck{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-weight:600}
+.ck input{width:22px;height:22px;margin:3px 0 0;flex:none;accent-color:var(--ok)}
+ol.steps p{margin:6px 0}
+.see{color:var(--mut);font-size:15px}.see b{color:var(--ink)}
+.warnbox{background:var(--badbg);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:15px}
+.okbox{background:var(--okbg);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:15px}
+.opt{font-size:12px;font-weight:600;color:var(--warn);border:1px solid currentColor;border-radius:6px;padding:1px 6px;margin-left:6px}
+.codebox{position:relative;margin:8px 0}
+.codebox .fn{font-size:13px;font-weight:600;color:var(--mut);margin-bottom:3px}
+pre{background:var(--code);color:var(--codeink);border-radius:10px;padding:14px 16px;margin:0;font-size:14px;line-height:1.5}
+pre code{font-size:inherit;overflow-wrap:normal}
+pre .c{color:#8b93b8}pre .u{color:#ffd479}
+.cp{position:absolute;right:8px;top:30px;font:600 13px Inter,sans-serif;background:#2a2f55;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;min-height:32px}
+.cp:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.codebox.nofn .cp{top:8px}
+kbd{font:600 13px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--bg)}
+.ui{font-weight:600;background:var(--accbg);color:var(--acc);border-radius:5px;padding:0 5px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:12px 0}
+.two>div{background:var(--card);border-radius:12px;padding:12px 16px}
+.two h4{margin:0 0 4px;font-size:16px}
+.two.four{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.two.cheat{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.cheat ul{margin:4px 0 0;padding-left:18px}.cheat li code{white-space:nowrap}
+.codebox.nofn pre{padding-right:80px}
+.analogy .tag{margin:0}
+.ck>span{flex:1}
+.tagt td code{white-space:nowrap}
+figure.fig{overflow-x:auto}
+@media(max-width:700px){figure.fig svg.dg{min-width:660px}}
+</style>
+<main>
+<div class="wrap">
+
+<section id="start">
+<h2>Before you start</h2>
+<p class="lead">You need two free accounts and a few programs that are already on the lab PCs. Type your usernames below once: every command on this page will fill them in for you.</p>
+<style>
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;background:var(--accbg);border-radius:14px;padding:16px 18px;margin:10px 0 18px}
+.who label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.who input{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.who small{color:var(--mut)}
+</style>
+<div class="who">
+<div><label for="ghuser">Your GitHub username</label><input id="ghuser" autocomplete="off" spellcheck="false" placeholder="e.g. ali-khan-ucp"><small>Used in the <code>git clone</code> address.</small></div>
+<div><label for="dhuser">Your Docker Hub username</label><input id="dhuser" autocomplete="off" spellcheck="false" placeholder="e.g. alikhan"><small>Lowercase only. Used in image names.</small></div>
+</div>
+<table class="stack">
+<thead><tr><th>You need</th><th>Why</th><th>Check</th></tr></thead>
+<tbody>
+<tr><td>GitHub account</td><td>Your code and the pipeline live here</td><td>You used it in the Git &amp; GitHub lab</td></tr>
+<tr><td>Docker Hub account</td><td>Your finished images are stored here</td><td>Sign up free at <a href="https://hub.docker.com">hub.docker.com</a> and verify your email</td></tr>
+<tr><td>Git + VS Code</td><td>Write files and push them</td><td><code>git --version</code> in PowerShell</td></tr>
+<tr><td>PowerShell</td><td>All commands on this page are for Windows PowerShell</td><td>Start menu → PowerShell</td></tr>
+<tr><td>Docker Desktop <span class="opt">optional</span></td><td>Only for the local checks in Tasks 5, 6 and 10</td><td>Whale icon is green; <code>docker version</code> works</td></tr>
+<tr><td>Node.js <span class="opt">optional</span></td><td>Only to run the checks on your PC before pushing</td><td><code>node --version</code></td></tr>
+</tbody></table>
+<div class="analogy"><b>How each section works.</b> Blue tag <span class="tag l">Learn</span> = the idea and its picture. Green tag <span class="tag d">Do it</span> = the matching hands-on task right after it. Tick each step when it is done; the bar at the top fills up. Your ticks stay in this browser.</div>
+</section>
+
+<section id="s1">
+<h2><span class="num">1</span> The build process, static code analysis and unit testing</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">A <b>build</b> is the list of steps that turns your source code into something ready to ship. For a website the steps are: check the code, test it, collect the final files, and pack them.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 300" role="img" aria-label="Build steps: source code, check, test, build, package. Static analysis reads code without running it and finds a missing closing h1 tag. A unit test runs greet with Ali and checks the answer is Hello, Ali.">
+<rect class="bx" x="10" y="20" width="150" height="70" rx="10"/><text class="b mid" x="85" y="50">Source code</text><text class="tm mid sm" x="85" y="70">index.html, script.js</text>
+<rect class="bxa" x="192" y="20" width="150" height="70" rx="10"/><text class="b mid ta" x="267" y="50">1 · Check</text><text class="tm mid sm" x="267" y="70">static analysis</text>
+<rect class="bxa" x="374" y="20" width="150" height="70" rx="10"/><text class="b mid ta" x="449" y="50">2 · Test</text><text class="tm mid sm" x="449" y="70">unit tests</text>
+<rect class="bxa" x="556" y="20" width="150" height="70" rx="10"/><text class="b mid ta" x="631" y="50">3 · Build</text><text class="tm mid sm" x="631" y="70">collect final files</text>
+<rect class="bxok" x="738" y="20" width="150" height="70" rx="10"/><text class="b mid tok" x="813" y="50">4 · Package</text><text class="tm mid sm" x="813" y="70">the artifact</text>
+<line class="ln" x1="160" y1="55" x2="188" y2="55" marker-end="url(#ah)"/><line class="ln" x1="342" y1="55" x2="370" y2="55" marker-end="url(#ah)"/><line class="ln" x1="524" y1="55" x2="552" y2="55" marker-end="url(#ah)"/><line class="ln" x1="706" y1="55" x2="734" y2="55" marker-end="url(#ah)"/>
+<rect class="bx" x="10" y="122" width="430" height="168" rx="12"/>
+<text class="b lg" x="30" y="150">Static code analysis</text><text class="tm" x="30" y="171">reads the code, does not run it</text>
+<rect class="bxc" x="30" y="186" width="390" height="36" rx="6"/><text class="mono tc" x="44" y="209">&lt;h1&gt;Hello from my CI pipeline!</text>
+<line class="lnbad dash" x1="44" y1="216" x2="286" y2="216"/>
+<circle class="lna" cx="380" cy="202" r="12"/><line class="lna" x1="389" y1="211" x2="400" y2="222"/>
+<text class="b tbad" x="30" y="250">✗ tag-pair: &lt;h1&gt; has no &lt;/h1&gt;</text>
+<text class="tm sm" x="30" y="274">Our tool: HTMLHint</text>
+<rect class="bx" x="460" y="122" width="430" height="168" rx="12"/>
+<text class="b lg" x="480" y="150">Unit test</text><text class="tm" x="480" y="171">runs one small piece, checks the answer</text>
+<rect class="bxa" x="480" y="186" width="130" height="36" rx="6"/><text class="mono mid" x="545" y="209">greet("Ali")</text>
+<line class="ln" x1="610" y1="204" x2="646" y2="204" marker-end="url(#ah)"/>
+<rect class="bx" x="650" y="186" width="130" height="36" rx="6"/><text class="mono mid" x="715" y="209">"Hello, Ali!"</text>
+<text class="b tok" x="480" y="250">✓ expected "Hello, Ali!" = actual "Hello, Ali!"</text>
+<text class="tm sm" x="480" y="274">Our tool: node --test</text>
+</svg>
+<figcaption>Top: the four build steps in order. Bottom: the two kinds of checking. One reads, the other runs.</figcaption>
+</figure>
+<table>
+<thead><tr><th></th><th>Static code analysis</th><th>Unit test</th></tr></thead>
+<tbody>
+<tr><td>Runs the code?</td><td>No, only reads it</td><td>Yes, runs one small piece</td></tr>
+<tr><td>Finds</td><td>Typos, missing tags, bad style</td><td>Wrong answers from your code</td></tr>
+<tr><td>Who writes it?</td><td>A ready-made tool with rules</td><td>You write the test</td></tr>
+<tr><td>Today's tool</td><td>HTMLHint</td><td><code>node --test</code></td></tr>
+</tbody></table>
+<div class="analogy"><b>Think of a bakery.</b> Check the ingredients before mixing (static analysis). Taste one small piece (unit test). Put the cakes in the box (build). Seal and label the box (package). A bad egg is cheapest to catch at the first step.</div>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 1 · Make the website project</h3>
+<p class="goal">Goal: a GitHub repo with a tiny website, one function and one unit test.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t1-1">Create the repository on GitHub</label>
+<p>GitHub → <span class="ui">+</span> → <span class="ui">New repository</span>. Name: <code>static-web-ci</code>. Choose <span class="ui">Public</span>. Tick <span class="ui">Add a README file</span>. Click <span class="ui">Create repository</span>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t1-2">Clone it to your PC and open VS Code</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>cd $HOME\Desktop
+git clone https://github.com/<span class="u gh">YOUR-GITHUB-USER</span>/static-web-ci.git
+cd static-web-ci
+code .</code></pre></div>
+<p class="see"><b>You should see:</b> VS Code opens with one file, <code>README.md</code>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t1-3">Create <code>index.html</code></label>
+<p>In VS Code: <span class="ui">New File</span>, name it exactly <code>index.html</code>, paste, save with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</p>
+<div class="codebox"><div class="fn">index.html</div><pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+  &lt;title&gt;My CI Website&lt;/title&gt;
+  &lt;link rel="stylesheet" href="style.css"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Hello from my CI pipeline!&lt;/h1&gt;
+  &lt;p id="message"&gt;&lt;/p&gt;
+  &lt;script src="script.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t1-4">Create <code>style.css</code></label>
+<div class="codebox"><div class="fn">style.css</div><pre><code>body {
+  font-family: Arial, sans-serif;
+  text-align: center;
+  margin-top: 80px;
+  background: #eef1ff;
+}
+h1 {
+  color: #1d2bd8;
+}</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t1-5">Create <code>script.js</code>: the code we will test</label>
+<div class="codebox"><div class="fn">script.js</div><pre><code>function greet(name) {
+  return "Hello, " + name + "!";
+}
+
+<span class="c">// In the browser: show a message on the page</span>
+if (typeof document !== "undefined") {
+  document.getElementById("message").textContent = greet("UCP students");
+}
+
+<span class="c">// In Node.js (for unit tests): share the function</span>
+if (typeof module !== "undefined") {
+  module.exports = { greet };
+}</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t1-6">Create <code>script.test.js</code>: the unit test</label>
+<div class="codebox"><div class="fn">script.test.js</div><pre><code>const test = require("node:test");
+const assert = require("node:assert");
+const { greet } = require("./script.js");
+
+test("greet() says hello to a name", () =&gt; {
+  assert.strictEqual(greet("Ali"), "Hello, Ali!");
+});</code></pre></div>
+<p class="see"><b>Read it:</b> "Run <code>greet("Ali")</code>. The answer must be exactly <code>Hello, Ali!</code>."</p></li>
+<li><label class="ck"><input type="checkbox" id="t1-7">Run the checks on your PC <span class="opt">optional · needs Node.js</span></label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>node --test script.test.js
+npx --yes htmlhint "*.html"</code></pre></div>
+<p class="see"><b>You should see:</b> <code># pass 1</code> from the test, and <code>Scanned 1 files, no errors found</code> from HTMLHint. No Node.js? Skip this: GitHub will run the same checks for you in Task 2.</p></li>
+<li><label class="ck"><input type="checkbox" id="t1-8">Commit and push</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git add .
+git commit -m "Add static website and unit test"
+git push</code></pre></div>
+<p class="see"><b>You should see:</b> on GitHub, the repo now has 5 files.</p></li>
+</ol>
+</div>
+</section>
+
+<section id="s2">
+<h2><span class="num">2</span> Configuring and running a CI pipeline with GitHub Actions</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead"><b>Continuous Integration (CI)</b> means: every time someone pushes code, a robot builds and tests it automatically. On GitHub, that robot is <b>GitHub Actions</b>. You tell it what to do in a YAML file.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 320" role="img" aria-label="An event such as git push starts a workflow file. The workflow holds a job called build-and-test that runs on a fresh Ubuntu runner and executes six steps; some use ready-made actions, others run commands.">
+<rect class="bxa" x="10" y="118" width="140" height="84" rx="10"/><text class="b mid ta" x="80" y="144">Event</text><text class="mono mid" x="80" y="166">git push</text><text class="mono mid" x="80" y="186">pull request</text>
+<line class="ln" x1="150" y1="160" x2="186" y2="160" marker-end="url(#ah)"/><text class="mid sm" x="168" y="150">starts</text>
+<rect class="bx" x="190" y="8" width="700" height="304" rx="14"/>
+<text class="b lg" x="210" y="36">Workflow</text><text class="mono tm" x="292" y="36">.github/workflows/ci.yml</text>
+<rect class="bxa" x="210" y="50" width="660" height="248" rx="12"/>
+<text class="b ta" x="230" y="76">Job: build-and-test</text><text class="mono end tm" x="850" y="76">runs-on: ubuntu-latest</text>
+<text class="tm sm" x="230" y="97">Runner = a fresh Linux machine from GitHub. It is deleted when the job ends.</text>
+<g>
+<rect class="bx" x="230" y="110" width="620" height="26" rx="6"/><text x="242" y="128"><tspan class="b">1</tspan>  Check out code</text><text class="mono end ta" x="840" y="128">uses: actions/checkout@v6</text>
+<rect class="bx" x="230" y="141" width="620" height="26" rx="6"/><text x="242" y="159"><tspan class="b">2</tspan>  Set up Node.js</text><text class="mono end ta" x="840" y="159">uses: actions/setup-node@v6</text>
+<rect class="bx" x="230" y="172" width="620" height="26" rx="6"/><text x="242" y="190"><tspan class="b">3</tspan>  Static code analysis</text><text class="mono end" x="840" y="190">run: npx --yes htmlhint "*.html"</text>
+<rect class="bx" x="230" y="203" width="620" height="26" rx="6"/><text x="242" y="221"><tspan class="b">4</tspan>  Unit tests</text><text class="mono end" x="840" y="221">run: node --test script.test.js</text>
+<rect class="bx" x="230" y="234" width="620" height="26" rx="6"/><text x="242" y="252"><tspan class="b">5</tspan>  Build into dist</text><text class="mono end" x="840" y="252">run: mkdir dist · cp …</text>
+<rect class="bx" x="230" y="265" width="620" height="26" rx="6"/><text x="242" y="283"><tspan class="b">6</tspan>  Upload artifact</text><text class="mono end ta" x="840" y="283">uses: actions/upload-artifact@v7</text>
+</g>
+</svg>
+<figcaption>Event starts the workflow, the workflow holds a job, the job runs steps on a runner. Blue <code>uses:</code> = a ready-made action someone already wrote. Black <code>run:</code> = a command you type.</figcaption>
+</figure>
+<table class="stack">
+<thead><tr><th>Word</th><th>Meaning</th><th>In our file</th></tr></thead>
+<tbody>
+<tr><td>Workflow</td><td>The recipe. A YAML file in <code>.github/workflows/</code></td><td><code>ci.yml</code></td></tr>
+<tr><td>Event</td><td>What starts the recipe</td><td><code>on: push</code>, <code>pull_request</code></td></tr>
+<tr><td>Job</td><td>A group of steps that runs on one machine</td><td><code>build-and-test</code></td></tr>
+<tr><td>Runner</td><td>The clean machine GitHub lends you</td><td><code>runs-on: ubuntu-latest</code></td></tr>
+<tr><td>Step</td><td>One action (<code>uses:</code>) or one command (<code>run:</code>)</td><td>6 steps</td></tr>
+</tbody></table>
+<div class="analogy"><b>Why Linux when our PCs are Windows?</b> The runner is GitHub's computer in the cloud, not yours. You write files on Windows; GitHub runs the job on its own fresh Ubuntu machine.</div>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 2 · Your first CI pipeline</h3>
+<p class="goal">Goal: a workflow that checks, tests, builds and saves your site on every push. Then break it on purpose and fix it.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t2-1">Create the workflow file</label>
+<p>In VS Code: <span class="ui">New File</span> and type the full path <code>.github/workflows/ci.yml</code>. VS Code creates the two folders for you. The folder names must be exact: a dot before <code>github</code>, and <code>workflows</code> with an s.</p>
+<div class="codebox"><div class="fn">.github/workflows/ci.yml</div><pre><code><span class="c"># Name shown in the Actions tab</span>
+name: CI
+
+<span class="c"># WHEN does it run? (the events)</span>
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+<span class="c"># WHAT does it do?</span>
+jobs:
+  build-and-test:              <span class="c"># job name = status check name</span>
+    runs-on: ubuntu-latest     <span class="c"># fresh Linux machine from GitHub</span>
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Static code analysis (HTMLHint)
+        run: npx --yes htmlhint "*.html"
+
+      - name: Unit tests
+        run: node --test script.test.js
+
+      - name: Build website into dist folder
+        run: |
+          mkdir dist
+          cp index.html style.css script.js dist/
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: website
+          path: dist/</code></pre></div>
+<div class="warnbox"><b>YAML rule:</b> indent with spaces, never Tab. Copy with the button so the spacing stays exact.</div></li>
+<li><label class="ck"><input type="checkbox" id="t2-2">Commit and push</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git add .
+git commit -m "Add CI workflow"
+git push</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t2-3">Watch it run</label>
+<p>On GitHub open the <span class="ui">Actions</span> tab. Click the run named <b>Add CI workflow</b>, then the job <b>build-and-test</b>. Click each step to open its log.</p>
+<p class="see"><b>You should see:</b> a yellow dot while it runs, then a green ✓ next to all 6 steps (about 20–40 seconds).</p></li>
+<li><label class="ck"><input type="checkbox" id="t2-4">Download the artifact</label>
+<p>Go back to the run's <span class="ui">Summary</span> page. Scroll to <span class="ui">Artifacts</span> and click <b>website</b>. Unzip it and open <code>index.html</code>.</p>
+<p class="see"><b>You should see:</b> your page with "Hello, UCP students!". This zip is the build output: the <b>artifact</b>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t2-5">Break it on purpose</label>
+<p>In <code>index.html</code>, delete <code>&lt;/h1&gt;</code> from line 10. Save, then:</p>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git add .
+git commit -m "Break HTML on purpose"
+git push</code></pre></div>
+<p class="see"><b>You should see:</b> a red ✗. Open the <b>Static code analysis</b> step. The log says <code>Tag must be paired, missing: [ &lt;/h1&gt; ]</code>. The later steps are skipped, so no artifact is made.</p></li>
+<li><label class="ck"><input type="checkbox" id="t2-6">Fix it</label>
+<p>Put <code>&lt;/h1&gt;</code> back, then commit with the message <code>Fix HTML</code> and push.</p>
+<p class="see"><b>You should see:</b> green ✓ again. That is CI: a mistake was caught minutes after it was pushed.</p></li>
+</ol>
+</div>
+</section>
+
+<section id="s3">
+<h2><span class="num">3</span> Status checks in GitHub</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">When a job finishes, GitHub writes its result on the commit and on the pull request. That result is a <b>status check</b>: a yellow dot while it runs, a green ✓ when it passes, a red ✗ when it fails.</p>
+<p>On its own a check is only information. With <b>branch protection</b> you can make a check <b>required</b>: the <span class="ui">Merge</span> button stays locked until the check is green. Nobody can put broken code into <code>main</code>, not even the repo owner.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 260" role="img" aria-label="Two pull requests side by side. Left: the build-and-test check failed, merging is blocked and the merge button is grey. Right: after a fix and push, the check passed and the green merge button is active.">
+<rect class="bx" x="10" y="10" width="420" height="240" rx="12"/>
+<text class="b" x="28" y="38">Pull request #1 · change-greeting → main</text>
+<rect class="bxbad" x="28" y="54" width="384" height="72" rx="8"/>
+<circle cx="52" cy="80" r="11" style="fill:var(--bad)"/><text class="mid b" x="52" y="85" fill="#fff" style="fill:#fff">✗</text>
+<text class="b" x="72" y="84">CI / build-and-test</text><text class="tm sm end" x="400" y="84">Required</text>
+<text class="tbad sm" x="72" y="108">Failing after 21s · Details</text>
+<text class="b tbad" x="28" y="160">Merging is blocked</text>
+<text class="tm sm" x="28" y="181">A required status check has not passed.</text>
+<rect x="288" y="198" width="124" height="36" rx="8" style="fill:var(--line)"/><text class="mid tm b" x="350" y="221">Merge</text>
+<line class="ln" x1="432" y1="130" x2="466" y2="130" marker-end="url(#ah)"/><text class="mid sm b" x="449" y="120">fix</text>
+<rect class="bx" x="470" y="10" width="420" height="240" rx="12"/>
+<text class="b" x="488" y="38">Pull request #1 · change-greeting → main</text>
+<rect class="bxok" x="488" y="54" width="384" height="72" rx="8"/>
+<circle cx="512" cy="80" r="11" style="fill:var(--ok)"/><text class="mid b" x="512" y="85" style="fill:#fff">✓</text>
+<text class="b" x="532" y="84">CI / build-and-test</text><text class="tm sm end" x="860" y="84">Required</text>
+<text class="tok sm" x="532" y="108">Successful in 19s · Details</text>
+<text class="b tok" x="488" y="160">All checks have passed</text>
+<text class="tm sm" x="488" y="181">This branch can be merged.</text>
+<rect x="748" y="198" width="124" height="36" rx="8" style="fill:var(--ok)"/><text class="mid b" x="810" y="221" style="fill:#fff">Merge</text>
+</svg>
+<figcaption>The check's name comes from the job name in <code>ci.yml</code>: <code>build-and-test</code>. Branch protection is the guard at the gate of <code>main</code>.</figcaption>
+</figure>
+<table class="stack">
+<thead><tr><th>Icon</th><th>Meaning</th><th>Can I merge? (check required)</th></tr></thead>
+<tbody>
+<tr><td style="color:var(--warn);font-weight:700">● yellow</td><td>Pending: the job is still running</td><td>Not yet, wait</td></tr>
+<tr><td style="color:var(--ok);font-weight:700">✓ green</td><td>Success: every step passed</td><td>Yes</td></tr>
+<tr><td style="color:var(--bad);font-weight:700">✗ red</td><td>Failure: a step failed</td><td>No. Click <span class="ui">Details</span>, fix it, push again</td></tr>
+</tbody></table>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 3 · Make the check required, then try to sneak in a bug</h3>
+<p class="goal">Goal: see a red check lock the Merge button, then unlock it with a fix.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t3-1">Protect the main branch</label>
+<p>Repo → <span class="ui">Settings</span> → <span class="ui">Branches</span> → <span class="ui">Add classic branch protection rule</span>.</p>
+<ul>
+<li>Branch name pattern: <code>main</code></li>
+<li>Tick <span class="ui">Require status checks to pass before merging</span>. In the search box type <code>build-and-test</code> and click it so it appears in the list.</li>
+<li>Tick <span class="ui">Do not allow bypassing the above settings</span>.</li>
+<li>Scroll down, click <span class="ui">Create</span>.</li>
+</ul>
+<p class="see"><b>Can't find build-and-test in the search?</b> It only shows up after the workflow has run at least once. You ran it in Task 2, so check the job name is spelled the same.</p></li>
+<li><label class="ck"><input type="checkbox" id="t3-2">Change the code on a new branch</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git checkout -b change-greeting</code></pre></div>
+<p>In <code>script.js</code> change <code>"Hello, "</code> to <code>"Hi, "</code>. Save, then:</p>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git add .
+git commit -m "Change greeting to Hi"
+git push -u origin change-greeting</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t3-3">Open a pull request</label>
+<p>On GitHub click <span class="ui">Compare &amp; pull request</span>, then <span class="ui">Create pull request</span>. Wait about 30 seconds.</p>
+<p class="see"><b>You should see:</b> the check turns red ✗ and the page says <b>Merging is blocked</b>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t3-4">Read why it failed</label>
+<p>Click <span class="ui">Details</span> next to the check and open the <b>Unit tests</b> step.</p>
+<p class="see"><b>You should see:</b> <code>expected: 'Hello, Ali!'</code> and <code>actual: 'Hi, Ali!'</code>. The test protects the agreed behaviour. If the team really wanted "Hi", they would change the test in the same pull request.</p></li>
+<li><label class="ck"><input type="checkbox" id="t3-5">Fix, push, merge</label>
+<p>Change <code>"Hi, "</code> back to <code>"Hello, "</code> and save.</p>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git add .
+git commit -m "Keep Hello greeting"
+git push</code></pre></div>
+<p>The check runs again on the same pull request. When it is green click <span class="ui">Merge pull request</span> → <span class="ui">Confirm merge</span> → <span class="ui">Delete branch</span>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t3-6">Bring your PC up to date</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git checkout main
+git pull</code></pre></div>
+<div class="okbox">From now on <code>main</code> is protected. A direct <code>git push</code> to main is refused with <code>GH006: Protected branch update failed</code>. Always use a branch and a pull request.</div></li>
+</ol>
+</div>
+</section>
+
+<section id="s4">
+<h2><span class="num">4</span> Recap: the CI principles (build → test → artifact)</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">Everything you did in Tasks 1–3 follows a few simple rules. Every commit goes down the same line. A failure stops the line early and tells the developer quickly.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 250" role="img" aria-label="Commits flow from build to test to artifact. If the test fails, the line stops and tells the developer, who fixes it and commits again. If it passes, the same artifact is kept and used later.">
+<rect class="bxa" x="40" y="24" width="200" height="76" rx="12"/><text class="b mid ta lg" x="140" y="56">Build</text><text class="mid tm sm" x="140" y="78">same steps every time</text>
+<rect class="bxa" x="350" y="24" width="200" height="76" rx="12"/><text class="b mid ta lg" x="450" y="56">Test</text><text class="mid tm sm" x="450" y="78">static analysis + unit tests</text>
+<rect class="bxok" x="660" y="24" width="200" height="76" rx="12"/><text class="b mid tok lg" x="760" y="56">Artifact</text><text class="mid tm sm" x="760" y="78">saved, named, versioned</text>
+<line class="lnok" x1="240" y1="62" x2="346" y2="62" marker-end="url(#ahok)"/><text class="mid sm tok" x="293" y="52">ok</text>
+<line class="lnok" x1="550" y1="62" x2="656" y2="62" marker-end="url(#ahok)"/><text class="mid sm tok" x="603" y="52">passes</text>
+<line class="lnbad" x1="450" y1="100" x2="450" y2="166" marker-end="url(#ahbad)"/><text class="sm tbad" x="458" y="138">fails</text>
+<rect class="bxbad" x="350" y="170" width="200" height="60" rx="12"/><text class="b mid tbad" x="450" y="196">Stop the line</text><text class="mid tm sm" x="450" y="216">red ✗ in minutes</text>
+<line class="ln" x1="350" y1="200" x2="244" y2="200" marker-end="url(#ah)"/>
+<rect class="bx" x="40" y="170" width="200" height="60" rx="12"/><text class="b mid" x="140" y="196">Developer fixes</text><text class="mid tm sm" x="140" y="216">small commit, push again</text>
+<line class="ln" x1="140" y1="170" x2="140" y2="104" marker-end="url(#ah)"/>
+<line class="lnok" x1="760" y1="100" x2="760" y2="166" marker-end="url(#ahok)"/>
+<rect class="bx" x="660" y="170" width="200" height="60" rx="12"/><text class="b mid" x="760" y="196">Ship this exact file</text><text class="mid tm sm" x="760" y="216">tested once, used everywhere</text>
+</svg>
+<figcaption>The CI loop. In Task 2 you saw the red path (missing &lt;/h1&gt;) and the green path (artifact <b>website</b>).</figcaption>
+</figure>
+<style>.rules{counter-reset:r;list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;margin:14px 0}.rules li{counter-increment:r;background:var(--card);border-radius:10px;padding:10px 14px 10px 46px;position:relative}.rules li::before{content:counter(r);position:absolute;left:12px;top:10px;font-weight:700;color:var(--acc);font-size:20px;font-family:Spectral,serif}</style>
+<ol class="rules">
+<li><b>Commit small, commit often.</b> Small changes are easy to check and easy to undo.</li>
+<li><b>Every commit is built and tested automatically.</b> Nobody can "forget to test".</li>
+<li><b>Fail fast.</b> Stop at the first failure and tell the developer within minutes.</li>
+<li><b>A red main is fixed first,</b> before anyone adds new features.</li>
+<li><b>Build once, keep the artifact.</b> The file you tested is the file you ship.</li>
+<li><b>Same steps, same clean machine.</b> No "works on my machine".</li>
+</ol>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 4 · Predict, then run the simulator</h3>
+<p class="goal">Goal: for each kind of push, say where the pipeline stops and whether an artifact is made, then check yourself.</p>
+<style>
+.sim{background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:16px;margin:6px 0 16px}
+.sim .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.sim .row span{font-weight:600;font-size:15px;margin-right:4px}
+.sim button{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.sim button[aria-pressed=true]{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
+.sim button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.sim button.go:disabled{opacity:.6;cursor:wait}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}
+.stg{border-radius:10px;padding:10px;border:1.5px solid var(--line);background:var(--card);font-size:14px;font-weight:600;min-height:72px;transition:background .2s,border-color .2s}
+.stg i{display:block;font-style:normal;font-size:13px;font-weight:500;color:var(--mut);margin-top:4px}
+.stg.run{border-color:var(--warn);animation:pulse 1s infinite}
+.stg.ok{border-color:var(--ok);background:var(--okbg)}.stg.ok i{color:var(--ok)}
+.stg.bad{border-color:var(--bad);background:var(--badbg)}.stg.bad i{color:var(--bad)}
+.stg.skip{opacity:.55}
+@keyframes pulse{50%{background:var(--bg)}}
+.simout{margin-top:12px;border-radius:10px;padding:10px 14px;background:var(--card);font-size:15px;min-height:48px}
+.simout code{background:var(--code);color:var(--codeink);padding:2px 6px;border-radius:5px}
+.simout.ok{background:var(--okbg)}.simout.bad{background:var(--badbg)}
+</style>
+<div class="sim" id="simA"></div>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t4-1">Good code</label><p>Before you press the button, say out loud: will there be an artifact? Then press <span class="ui">Push and run</span>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t4-2">Missing &lt;/h1&gt;</label><p>Predict: which step fails first? What happens to the steps after it?</p></li>
+<li><label class="ck"><input type="checkbox" id="t4-3">Greeting changed to "Hi"</label><p>Predict: does static analysis catch this one? Why or why not?</p></li>
+<li><label class="ck"><input type="checkbox" id="t4-4">Write two lines in your notebook</label><p>(a) Why is it good that <b>no artifact</b> is made when a test fails? (b) Which CI rule from the list above does each scenario show?</p>
+<details><summary>Answers for checking</summary><p>(a) A broken build should never reach users. Only tested code becomes the thing we ship (rule 5). (b) Missing &lt;/h1&gt; and the "Hi" change both show fail fast (rule 3) and automatic testing (rule 2). HTMLHint does not catch "Hi": the HTML is still valid. Only a test that runs the code can see the wrong answer.</p></details></li>
+</ol>
+</div>
+</section>
+
+<section id="s5">
+<h2><span class="num">5</span> Docker in CI: why build images in the pipeline?</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">A Docker image is a sealed box: your website files + a web server (nginx) + its settings. The question is <b>who packs the box</b>. If every student packs it on their own PC, the boxes come out different. If the pipeline packs it, every box is packed the same way.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 960 300" role="img" aria-label="Left: three PCs each build their own slightly different image and push to Docker Hub, so nobody knows which is the real one. Right: three PCs push code to GitHub, one clean Actions runner builds one tested image and pushes it to Docker Hub.">
+<rect class="bx" x="10" y="10" width="450" height="280" rx="14"/>
+<text class="b lg" x="30" y="38">Built by hand on each PC</text>
+<rect class="bx" x="30" y="62" width="100" height="44" rx="8" style="fill:var(--bg)"/><text class="mid" x="80" y="89">Ali's PC</text>
+<rect class="bx" x="30" y="132" width="100" height="44" rx="8" style="fill:var(--bg)"/><text class="mid" x="80" y="159">Sara's PC</text>
+<rect class="bx" x="30" y="202" width="100" height="44" rx="8" style="fill:var(--bg)"/><text class="mid" x="80" y="229">Bilal's PC</text>
+<line class="ln" x1="130" y1="84" x2="176" y2="84" marker-end="url(#ah)"/><line class="ln" x1="130" y1="154" x2="176" y2="154" marker-end="url(#ah)"/><line class="ln" x1="130" y1="224" x2="176" y2="224" marker-end="url(#ah)"/>
+<rect class="bxd" x="180" y="62" width="140" height="44" rx="8"/><text class="mid sm" x="250" y="89">image A</text>
+<rect class="bxd" x="180" y="132" width="140" height="44" rx="8"/><text class="mid sm" x="250" y="159">image B · old CSS</text>
+<rect class="bxd" x="180" y="202" width="140" height="44" rx="8"/><text class="mid sm" x="250" y="229">image C · untested</text>
+<path class="ln" d="M320,84 C340,84 336,140 350,144" marker-end="url(#ah)"/><line class="ln" x1="320" y1="154" x2="348" y2="154" marker-end="url(#ah)"/><path class="ln" d="M320,224 C340,224 336,168 350,164" marker-end="url(#ah)"/>
+<rect class="bxd" x="352" y="122" width="96" height="64" rx="10"/><text class="mid b sm" x="400" y="150">Docker Hub</text><text class="mid b tbad sm" x="400" y="170">which one?</text>
+<text class="tm sm" x="30" y="276">Different tools, forgotten steps, nothing tested.</text>
+<rect class="bx" x="480" y="10" width="470" height="280" rx="14"/>
+<text class="b lg" x="500" y="38">Built by the pipeline</text>
+<rect class="bx" x="500" y="62" width="96" height="44" rx="8" style="fill:var(--bg)"/><text class="mid" x="548" y="89">Ali's PC</text>
+<rect class="bx" x="500" y="132" width="96" height="44" rx="8" style="fill:var(--bg)"/><text class="mid" x="548" y="159">Sara's PC</text>
+<rect class="bx" x="500" y="202" width="96" height="44" rx="8" style="fill:var(--bg)"/><text class="mid" x="548" y="229">Bilal's PC</text>
+<path class="lna" d="M596,84 C612,84 612,130 626,136" marker-end="url(#aha)"/><line class="lna" x1="596" y1="154" x2="624" y2="154" marker-end="url(#aha)"/><path class="lna" d="M596,224 C612,224 612,178 626,172" marker-end="url(#aha)"/>
+<text class="ta sm b mid" x="686" y="96">git push</text>
+<rect class="bxa" x="628" y="104" width="116" height="100" rx="10"/><text class="mid b sm ta" x="686" y="136">Actions runner</text><text class="mid sm" x="686" y="156">clean every time</text><text class="mid sm" x="686" y="176">tests run first</text>
+<line class="lnd" x1="744" y1="154" x2="768" y2="154" marker-end="url(#ahd)"/>
+<rect class="bxd" x="770" y="128" width="80" height="52" rx="8"/><text class="mid b sm" x="810" y="150">1 image</text><text class="mid sm tok b" x="810" y="168">tested ✓</text>
+<line class="lnd" x1="850" y1="154" x2="864" y2="154" marker-end="url(#ahd)"/>
+<rect class="bxd" x="866" y="122" width="76" height="64" rx="10"/><text class="mid b sm" x="904" y="150">Docker</text><text class="mid b sm" x="904" y="168">Hub ✓</text>
+<text class="tm sm" x="500" y="276">Same steps, same kind of machine, tested first.</text>
+</svg>
+<figcaption>Left: three images, nobody knows which is right. Right: one image, built from one exact commit, only after the tests passed.</figcaption>
+</figure>
+<div class="two four">
+<div><h4>Same result every time</h4>A fresh runner each run. No old files, no "it worked on my laptop".</div>
+<div><h4>Only tested code is packed</h4>CI checks the code first. A broken commit never becomes an image.</div>
+<div><h4>Linked to one commit</h4>The image tag carries the commit ID, so you always know what is inside.</div>
+<div><h4>Shared automatically</h4>Pushed to Docker Hub. Teammates and servers just <code>docker pull</code>.</div>
+</div>
+<p>Our <code>Dockerfile</code> is only two lines:</p>
+<table class="stack">
+<thead><tr><th>Line</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>FROM nginx:alpine</code></td><td>Start from a small, ready-made web server image</td></tr>
+<tr><td><code>COPY index.html style.css script.js /usr/share/nginx/html/</code></td><td>Put our three website files in the folder nginx serves. The test file stays out.</td></tr>
+</tbody></table>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 5 · Add a Dockerfile</h3>
+<p class="goal">Goal: a Dockerfile on a new branch, ready for the pipeline. You won't push it yet.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t5-1">Start a new branch</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git checkout main
+git pull
+git checkout -b add-docker</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t5-2">Create the file <code>Dockerfile</code></label>
+<p>In VS Code: <span class="ui">New File</span>, name it <code>Dockerfile</code> with a capital D and <b>no extension</b>.</p>
+<div class="codebox"><div class="fn">Dockerfile</div><pre><code>FROM nginx:alpine
+COPY index.html style.css script.js /usr/share/nginx/html/</code></pre></div>
+<div class="warnbox">If you used Notepad it may save <code>Dockerfile.txt</code>. In File Explorer turn on <span class="ui">View → Show → File name extensions</span> and remove the <code>.txt</code>.</div></li>
+<li><label class="ck"><input type="checkbox" id="t5-3">Try it on your PC <span class="opt">optional · Docker Desktop</span></label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>docker build -t static-web .
+docker run -d -p 8080:80 --name web-test static-web</code></pre></div>
+<p>Open <a href="http://localhost:8080">http://localhost:8080</a> in your browser. Then remove the test container:</p>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>docker rm -f web-test</code></pre></div>
+<p class="see"><b>You should see:</b> your page served by nginx inside a container. Don't forget the dot at the end of <code>docker build</code>: it means "this folder".</p></li>
+</ol>
+</div>
+</section>
+
+<section id="s6">
+<h2><span class="num">6</span> Tagging strategy: latest, commit SHA and version tags</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">A <b>tag</b> is a name label stuck on an image: <code>name:tag</code>. One image can wear many labels at once. If you write no tag, Docker uses <code>latest</code>.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 210" role="img" aria-label="Three commits on a timeline. Each gets a fixed commit SHA tag. The middle commit also gets version tag v1.0.0. The latest tag moves to the newest commit each time.">
+<text class="b sm ts" x="10" y="45">version</text><text class="b sm td" x="10" y="83">SHA tag</text><text class="b sm ta" x="10" y="175">latest</text>
+<line class="ln" x1="70" y1="110" x2="880" y2="110" marker-end="url(#ah)"/><text class="tm sm end" x="880" y="134">time</text>
+<rect class="bxd" x="80" y="64" width="160" height="28" rx="6"/><text class="mono mid" x="160" y="83">static-web:a1b2c3d</text>
+<rect class="bxd" x="380" y="64" width="160" height="28" rx="6"/><text class="mono mid" x="460" y="83">static-web:7f8e9d0</text>
+<rect class="bxd" x="680" y="64" width="160" height="28" rx="6"/><text class="mono mid" x="760" y="83">static-web:3c4b5a6</text>
+<rect class="bxs" x="380" y="26" width="160" height="28" rx="6"/><text class="mono mid" x="460" y="45">static-web:v1.0.0</text>
+<circle cx="160" cy="110" r="8" style="fill:var(--ink)"/><circle cx="460" cy="110" r="8" style="fill:var(--ink)"/><circle cx="760" cy="110" r="8" style="fill:var(--ink)"/>
+<text class="mono mid" x="160" y="136">commit a1b2c3d</text><text class="mono mid" x="460" y="136">commit 7f8e9d0</text><text class="mono mid" x="760" y="136">commit 3c4b5a6</text>
+<rect class="bxa dash" x="100" y="156" width="120" height="28" rx="6" opacity=".55"/><text class="mono mid tm" x="160" y="175">latest</text>
+<rect class="bxa dash" x="400" y="156" width="120" height="28" rx="6" opacity=".55"/><text class="mono mid tm" x="460" y="175">latest</text>
+<rect class="bxa" x="700" y="156" width="120" height="28" rx="6"/><text class="mono mid ta b" x="760" y="175">latest</text>
+<line class="lna dash" x1="222" y1="170" x2="396" y2="170" marker-end="url(#aha)"/><line class="lna dash" x1="522" y1="170" x2="696" y2="170" marker-end="url(#aha)"/>
+<text class="ta sm mid" x="310" y="200">moves on</text><text class="ta sm mid" x="610" y="200">moves on</text>
+</svg>
+<figcaption>SHA tags never move. The version tag stays where a person put it. <code>latest</code> jumps to the newest build every time.</figcaption>
+</figure>
+<table class="stack tagt">
+<thead><tr><th>Tag</th><th>Example</th><th>Changes?</th><th>Use it for</th></tr></thead>
+<tbody>
+<tr><td><b>latest</b></td><td><code>static-web:latest</code></td><td>Yes, every build</td><td>Quick tries. Never trust it on a real server: tomorrow it can be a different image.</td></tr>
+<tr><td><b>Commit SHA</b></td><td><code>static-web:3c4b5a6…</code></td><td>Never</td><td>Tracing: "which code is running?" Rolling back to an exact build.</td></tr>
+<tr><td><b>Version</b></td><td><code>static-web:v1.0.0</code></td><td>Never (people choose it)</td><td>Releases that humans talk about. Format MAJOR.MINOR.PATCH, like your Git tags lab.</td></tr>
+</tbody></table>
+<div class="analogy"><b>Our strategy:</b> every build on main gets <code>latest</code> + the commit SHA. A release also gets the version (<code>v1.0.0</code>). Servers run a SHA or a version, never just <code>latest</code>.</div>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 6 · One image, three labels</h3>
+<p class="goal">Goal: see that tags are only labels. All three point to the same image ID.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t6-1">Find your commit's short SHA</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git log --oneline -1</code></pre></div>
+<p class="see"><b>You should see:</b> something like <code>3c4b5a6 Merge pull request #1 …</code>. The 7 letters at the start are the short SHA. Yours will be different.</p></li>
+<li><label class="ck"><input type="checkbox" id="t6-2">Add two more tags <span class="opt">optional · Docker Desktop</span></label>
+<p>Use your own short SHA in place of <code>3c4b5a6</code>:</p>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>docker tag static-web static-web:3c4b5a6
+docker tag static-web static-web:v1.0.0
+docker images static-web</code></pre></div>
+<p class="see"><b>You should see:</b> three rows (<code>latest</code>, your SHA, <code>v1.0.0</code>) with the <b>same IMAGE ID</b>. One image, three labels.</p></li>
+<li><label class="ck"><input type="checkbox" id="t6-3">Answer in your notebook</label>
+<p>Your teammate says "the server runs <code>static-web:latest</code>". Why is that not enough to know which code is running? Which tag would you ask for?</p>
+<details><summary>Answer for checking</summary><p><code>latest</code> changes on every build, so it does not name one commit. Ask for the SHA tag (exact commit) or the version tag (named release).</p></details></li>
+</ol>
+</div>
+</section>
+
+<section id="s7">
+<h2><span class="num">7</span> A GitHub Actions workflow with Docker steps</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">The Docker pipeline is a second workflow file with four steps: <b>check out</b> the code, <b>build</b> the image, <b>log in</b> to Docker Hub, <b>push</b> the image. GitHub's runners already have Docker installed.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 222" role="img" aria-label="Four steps in a row: check out code, build image, log in, push. The build step uses github.sha for the tag. The log in step uses the variable DOCKERHUB_USERNAME and the secret DOCKERHUB_TOKEN.">
+<rect class="bx" x="10" y="16" width="190" height="100" rx="12"/><text class="b" x="26" y="44">1 · Check out code</text><text class="mono" x="26" y="70">actions/checkout@v6</text><text class="tm sm" x="26" y="96">code is on the runner</text>
+<rect class="bxd" x="240" y="16" width="190" height="100" rx="12"/><text class="b td" x="256" y="44">2 · Build image</text><text class="mono" x="256" y="70">docker build -t …</text><text class="tm sm" x="256" y="96">image with 2 tags</text>
+<rect class="bxs" x="470" y="16" width="190" height="100" rx="12"/><text class="b ts" x="486" y="44">3 · Log in</text><text class="mono" x="486" y="70">docker/login-action@v4</text><text class="tm sm" x="486" y="96">runner is signed in</text>
+<rect class="bxd" x="700" y="16" width="190" height="100" rx="12"/><text class="b td" x="716" y="44">4 · Push</text><text class="mono" x="716" y="70">docker push --all-tags</text><text class="tm sm" x="716" y="96">image on Docker Hub</text>
+<line class="ln" x1="200" y1="66" x2="236" y2="66" marker-end="url(#ah)"/><line class="ln" x1="430" y1="66" x2="466" y2="66" marker-end="url(#ah)"/><line class="ln" x1="660" y1="66" x2="696" y2="66" marker-end="url(#ah)"/>
+<rect class="bxa" x="200" y="160" width="180" height="56" rx="10"/><text class="mono mid" x="290" y="184">github.sha</text><text class="tm sm mid" x="290" y="204">commit ID → image tag</text>
+<line class="lna" x1="290" y1="160" x2="290" y2="122" marker-end="url(#aha)"/>
+<rect class="bxa" x="410" y="160" width="200" height="56" rx="10"/><text class="mono mid" x="510" y="184">vars.DOCKERHUB_USERNAME</text><text class="tm sm mid" x="510" y="204">Variable · anyone can read</text>
+<line class="lna" x1="520" y1="160" x2="540" y2="122" marker-end="url(#aha)"/>
+<rect class="bxs" x="630" y="160" width="210" height="56" rx="10"/><text class="mono mid" x="735" y="184">secrets.DOCKERHUB_TOKEN</text><text class="tm sm mid" x="735" y="204">Secret · shown as ***</text>
+<line class="lns" x1="690" y1="160" x2="630" y2="122" marker-end="url(#ahs)"/>
+</svg>
+<figcaption>The four steps. The boxes at the bottom are the <code>${{ … }}</code> values GitHub fills in when the job runs.</figcaption>
+</figure>
+<table class="stack">
+<thead><tr><th>You write</th><th>GitHub puts in</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><code>${{ github.sha }}</code></td><td>The full ID of the commit being built</td><td><code>3c4b5a6e1f…</code></td></tr>
+<tr><td><code>${{ github.ref_name }}</code></td><td>The branch or tag name</td><td><code>main</code> or <code>v1.0.0</code></td></tr>
+<tr><td><code>${{ vars.DOCKERHUB_USERNAME }}</code></td><td>A Variable you save in Settings (Task 8)</td><td><span class="u dh">YOUR-DOCKERHUB-USER</span></td></tr>
+<tr><td><code>${{ secrets.DOCKERHUB_TOKEN }}</code></td><td>A Secret you save in Settings (Task 9)</td><td><code>***</code></td></tr>
+</tbody></table>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 7 · Write the Docker workflow</h3>
+<p class="goal">Goal: <code>docker.yml</code> saved on your <code>add-docker</code> branch. Don't push yet: it needs the username and token from Tasks 8 and 9.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t7-1">Create <code>.github/workflows/docker.yml</code></label>
+<div class="codebox"><div class="fn">.github/workflows/docker.yml</div><pre><code>name: Docker CI
+
+on:
+  push:
+    branches: [ main ]       <span class="c"># when main changes</span>
+    tags: [ 'v*' ]           <span class="c"># or when a tag like v1.0.0 is pushed</span>
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest   <span class="c"># Docker is already installed here</span>
+
+    env:
+      <span class="c"># image name = docker-hub-username/static-web</span>
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/static-web
+
+    steps:
+      - name: 1. Check out code
+        uses: actions/checkout@v6
+
+      - name: 2. Build Docker image
+        <span class="c"># two tags: latest + the commit SHA</span>
+        run: docker build -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
+
+      - name: 2b. Add version tag (only when a v* tag is pushed)
+        if: github.ref_type == 'tag'
+        run: docker tag $IMAGE:latest $IMAGE:${{ github.ref_name }}
+
+      - name: 3. Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}   <span class="c"># Variable</span>
+          password: ${{ secrets.DOCKERHUB_TOKEN }}   <span class="c"># Secret</span>
+
+      - name: 4. Push image to Docker Hub
+        run: docker push --all-tags $IMAGE           <span class="c"># every tag we made</span></code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t7-2">Match the file to the picture</label>
+<p>Point at each <code>- name:</code> line and find its box in the diagram above. Step <b>2b</b> only runs for version tags; you will use it in Task 11.</p></li>
+<li><label class="ck"><input type="checkbox" id="t7-3">Commit on your branch, but don't push</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git add .
+git commit -m "Add Dockerfile and Docker CI workflow"</code></pre></div>
+<p class="see"><b>Why wait?</b> The workflow would fail at the login step: GitHub doesn't know your Docker Hub username or token yet.</p></li>
+</ol>
+</div>
+</section>
+
+<section id="s8">
+<h2><span class="num">8</span> Introduction to GitHub Secrets and their levels</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">A <b>secret</b> is a value the workflow needs but nobody should see: a password, a token, a key. GitHub stores it encrypted, hides it as <code>***</code> in every log, and never shows it again after you save it. You can only replace it.</p>
+<div class="warnbox"><b>Never write a token inside a file in the repo.</b> Anyone can read a public repo, bots scan GitHub for tokens within minutes, and Git history keeps the old version even after you delete the line.</div>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 280" role="img" aria-label="Three nested levels of secrets: organization contains repository, which contains environment. If the same name exists at several levels, the environment secret wins, then repository, then organization. In the job log the secret value appears as three stars.">
+<rect class="bx" x="10" y="10" width="560" height="260" rx="14"/>
+<text class="b lg" x="30" y="38">Organization secret</text><text class="tm sm" x="30" y="58">shared by many repos, e.g. a ucp-devops organization</text>
+<rect class="bxa" x="40" y="74" width="500" height="182" rx="12"/>
+<text class="b lg ta" x="60" y="102">Repository secret</text><text class="tm sm" x="60" y="122">one repo only · this is what we use today</text>
+<rect class="bxs" x="70" y="140" width="440" height="100" rx="10"/>
+<text class="b lg ts" x="90" y="168">Environment secret</text><text class="tm sm" x="90" y="190">only jobs that use one environment, e.g. production</text><text class="tm sm" x="90" y="210">can require a person to approve first</text>
+<text class="b" x="600" y="38">Same name at several levels?</text>
+<rect class="bxs" x="600" y="52" width="290" height="30" rx="8"/><text x="614" y="72"><tspan class="b">1</tspan> · Environment wins</text>
+<rect class="bxa" x="600" y="88" width="290" height="30" rx="8"/><text x="614" y="108"><tspan class="b">2</tspan> · then Repository</text>
+<rect class="bx" x="600" y="124" width="290" height="30" rx="8"/><text x="614" y="144"><tspan class="b">3</tspan> · then Organization</text>
+<text class="tm sm" x="600" y="194">In the job log:</text>
+<rect class="bxc" x="600" y="202" width="290" height="68" rx="8"/>
+<text class="mono tc" x="614" y="224">Run docker/login-action@v4</text><text class="mono tc" x="614" y="242">  password: ***</text><text class="mono tc" x="614" y="260">Login Succeeded!</text>
+</svg>
+<figcaption>Three levels, one rule: the most specific level wins. A job only sees environment secrets if it names that environment.</figcaption>
+</figure>
+<table class="stack">
+<thead><tr><th>Level</th><th>Who can use it</th><th>Where you make it</th></tr></thead>
+<tbody>
+<tr><td><b>Organization</b></td><td>All repos (or chosen repos) in an organization</td><td>Organization → Settings → Secrets and variables → Actions</td></tr>
+<tr><td><b>Repository</b></td><td>Every workflow in one repo</td><td>Repo → Settings → Secrets and variables → Actions</td></tr>
+<tr><td><b>Environment</b></td><td>Only jobs that say <code>environment: production</code></td><td>Repo → Settings → Environments → pick one</td></tr>
+</tbody></table>
+<div class="two">
+<div><h4>Variable · <code>vars.NAME</code></h4>Visible to anyone with access. For settings that aren't secret: a username, a region, an image name.</div>
+<div><h4>Secret · <code>secrets.NAME</code></h4>Encrypted and hidden. For passwords, tokens and keys. Not given to pull requests that come from forks.</div>
+</div>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 8 · Find the secrets page and save your username</h3>
+<p class="goal">Goal: a repository Variable called <code>DOCKERHUB_USERNAME</code>.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t8-1">Open the page</label>
+<p>Your repo → <span class="ui">Settings</span> → in the left menu under <b>Security</b>: <span class="ui">Secrets and variables</span> → <span class="ui">Actions</span>.</p>
+<p class="see"><b>You should see:</b> two tabs, <b>Secrets</b> and <b>Variables</b>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t8-2">Add the Variable</label>
+<p>Click the <span class="ui">Variables</span> tab → <span class="ui">New repository variable</span>.</p>
+<ul><li>Name: <code>DOCKERHUB_USERNAME</code></li><li>Value: <code class="u dh">YOUR-DOCKERHUB-USER</code> (lowercase, exactly as on Docker Hub)</li></ul>
+<p>Click <span class="ui">Add variable</span>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t8-3">Look at Environments <span class="opt">look only</span></label>
+<p><span class="ui">Settings</span> → <span class="ui">Environments</span>. This is where a team would make <code>production</code> with its own secrets and an approval rule. We don't need one today.</p></li>
+</ol>
+</div>
+</section>
+
+<section id="s9">
+<h2><span class="num">9</span> A Docker Hub token, saved as a GitHub Secret</h2>
+<div class="learn">
+<span class="tag l">Learn</span>
+<p class="lead">The workflow must log in to Docker Hub. We don't give it your password. We give it a <b>personal access token</b>: a password made for one tool, with only the power that tool needs.</p>
+<figure class="fig">
+<svg class="dg" viewBox="0 0 900 140" role="img" aria-label="The token is generated on Docker Hub and copied once, saved as the GitHub secret DOCKERHUB_TOKEN, read by the log in step of the workflow, and Docker Hub then allows the push.">
+<rect class="bxd" x="10" y="36" width="160" height="88" rx="12"/><text class="b mid lg" x="90" y="66">Docker Hub</text><text class="tm sm mid" x="90" y="88">Account settings</text><text class="tm sm mid" x="90" y="106">Personal access tokens</text>
+<line class="ln" x1="170" y1="80" x2="256" y2="80" marker-end="url(#ah)"/><text class="b sm mid" x="213" y="70">generate</text><text class="tm sm mid" x="213" y="100">copy once</text>
+<rect class="bxs" x="260" y="36" width="190" height="88" rx="12"/>
+<rect x="276" y="56" width="13" height="10" rx="2" style="fill:var(--sec)"/><path class="lns" d="M278.5,56 v-3 a4,4 0 0 1 8,0 v3"/>
+<text class="b ts" x="298" y="66">GitHub Secret</text><text class="mono" x="276" y="90">DOCKERHUB_TOKEN</text><text class="tm sm" x="276" y="110">encrypted, hidden</text>
+<line class="lns" x1="450" y1="80" x2="526" y2="80" marker-end="url(#ahs)"/><text class="b sm mid ts" x="488" y="70">read by</text><text class="tm sm mid" x="488" y="100">the job</text>
+<rect class="bx" x="530" y="36" width="170" height="88" rx="12"/><text class="b mid" x="615" y="66">Step 3 · Log in</text><text class="mono mid" x="615" y="88">docker/login-action</text><text class="tm sm mid" x="615" y="108">password = token</text>
+<line class="lnok" x1="700" y1="80" x2="746" y2="80" marker-end="url(#ahok)"/><text class="b sm mid tok" x="723" y="70">login</text>
+<rect class="bxok" x="750" y="36" width="140" height="88" rx="12"/><text class="b mid" x="820" y="66">Docker Hub</text><text class="b mid tok" x="820" y="88">push allowed ✓</text><text class="tm sm mid" x="820" y="108">Read &amp; Write</text>
+</svg>
+<figcaption>The token's journey: Docker Hub → GitHub Secret → workflow. You copy it once, straight into the secret. It is never written in a file.</figcaption>
+</figure>
+<table>
+<thead><tr><th></th><th>Your password</th><th>Access token</th></tr></thead>
+<tbody>
+<tr><td>Can change account settings?</td><td>Yes, everything</td><td>No</td></tr>
+<tr><td>Permissions</td><td>All of them</td><td>Only what you pick (Read &amp; Write)</td></tr>
+<tr><td>Expires?</td><td>No</td><td>When you choose (e.g. 30 days)</td></tr>
+<tr><td>If it leaks</td><td>Change it everywhere you use it</td><td>Delete just that one token</td></tr>
+</tbody></table>
+</div>
+
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 9 · Make the token and save it as a secret</h3>
+<p class="goal">Goal: a repository Secret called <code>DOCKERHUB_TOKEN</code>. Do steps 3 and 4 without a break: Docker Hub shows the token only once.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t9-1">Open the token page on Docker Hub</label>
+<p>Sign in at <a href="https://app.docker.com">app.docker.com</a>. Click your avatar (top right) → <span class="ui">Account settings</span> → <span class="ui">Personal access tokens</span> → <span class="ui">Generate new token</span>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t9-2">Fill in the form</label>
+<ul><li>Access token description: <code>github-actions-static-web</code></li><li>Expiration date: <b>30 days</b></li><li>Access permissions: <b>Read &amp; Write</b></li></ul>
+<p>Click <span class="ui">Generate</span>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t9-3">Copy the token</label>
+<p>Click the copy button next to the token. Keep this tab open until step 4 is done.</p>
+<div class="warnbox">Don't paste the token into a file, a chat or this page. It goes only into GitHub's secret box.</div></li>
+<li><label class="ck"><input type="checkbox" id="t9-4">Save it in GitHub</label>
+<p>Repo → <span class="ui">Settings</span> → <span class="ui">Secrets and variables</span> → <span class="ui">Actions</span> → <span class="ui">Secrets</span> tab → <span class="ui">New repository secret</span>.</p>
+<ul><li>Name: <code>DOCKERHUB_TOKEN</code></li><li>Secret: paste the token</li></ul>
+<p>Click <span class="ui">Add secret</span>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t9-5">Check it</label>
+<p class="see"><b>You should see:</b> <code>DOCKERHUB_TOKEN</code> in the list of repository secrets. Click it: you can only <b>Update</b> it, never see it. Under Variables you still have <code>DOCKERHUB_USERNAME</code>.</p></li>
+</ol>
+</div>
+</section>
+
+<section id="s10">
+<h2><span class="num">10</span> Hands-on: run the full pipeline</h2>
+<p class="lead">Everything is ready. Your branch has the Dockerfile and <code>docker.yml</code>; GitHub has the username and the token. First, see what can still go wrong.</p>
+<div class="sim" id="simB"></div>
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 10 · Push, merge, and find your image on Docker Hub</h3>
+<p class="goal">Goal: a green Docker CI run and your image on Docker Hub with two tags.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t10-1">Push your branch</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git push -u origin add-docker</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t10-2">Open a pull request and merge it</label>
+<p>On GitHub: <span class="ui">Compare &amp; pull request</span> → <span class="ui">Create pull request</span>. Wait for <b>CI / build-and-test</b> to turn green, then <span class="ui">Merge pull request</span> → <span class="ui">Confirm merge</span>.</p>
+<p class="see"><b>Notice:</b> Docker CI did <b>not</b> run on the pull request. It only runs when <code>main</code> changes, and the merge is that change.</p></li>
+<li><label class="ck"><input type="checkbox" id="t10-3">Watch Docker CI</label>
+<p><span class="ui">Actions</span> tab → the newest <b>Docker CI</b> run → job <b>docker</b>.</p>
+<p class="see"><b>You should see:</b> steps 1, 2, 3, 4 green; step 2b greyed out as skipped. Open step 3: the password shows as <code>***</code>, then <code>Login Succeeded!</code></p></li>
+<li><label class="ck"><input type="checkbox" id="t10-4">Find the image on Docker Hub</label>
+<p>Open <code>https://hub.docker.com/r/<span class="u dh">YOUR-DOCKERHUB-USER</span>/static-web/tags</code></p>
+<p class="see"><b>You should see:</b> two tags: <code>latest</code> and a long SHA. Compare its first 7 letters with <code>git log --oneline -1</code> on <code>main</code>.</p></li>
+<li><label class="ck"><input type="checkbox" id="t10-5">Run the image from Docker Hub on your PC <span class="opt">optional · Docker Desktop</span></label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>docker run -d -p 8081:80 --name from-hub <span class="u dh">YOUR-DOCKERHUB-USER</span>/static-web:latest</code></pre></div>
+<p>Open <a href="http://localhost:8081">http://localhost:8081</a>. When you're done: <code>docker rm -f from-hub</code></p>
+<p class="see"><b>You should see:</b> your site. It was built by a machine in the cloud, and now it runs on your PC.</p></li>
+</ol>
+</div>
+</section>
+
+<section id="s11">
+<h2><span class="num">11</span> Release v1.0.0 with a version tag</h2>
+<p class="lead">Now use the third kind of tag. A Git tag that starts with <code>v</code> starts Docker CI, and step 2b adds the version label to the image.</p>
+<div class="do">
+<span class="tag d">Do it</span>
+<h3>Task 11 · Your first release</h3>
+<p class="goal">Goal: <code>latest</code>, a SHA and <code>v1.0.0</code> on Docker Hub.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="t11-1">Get the merged code</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git checkout main
+git pull</code></pre></div></li>
+<li><label class="ck"><input type="checkbox" id="t11-2">Tag and push the tag</label>
+<div class="codebox"><div class="fn">PowerShell</div><pre><code>git tag v1.0.0
+git push origin v1.0.0</code></pre></div>
+<p class="see">Tags are not branches, so branch protection doesn't block this push.</p></li>
+<li><label class="ck"><input type="checkbox" id="t11-3">Watch the run</label>
+<p class="see"><b>You should see:</b> a Docker CI run for <b>v1.0.0</b>. This time step <b>2b</b> runs too. CI (the test workflow) does not run, because it only listens to branches.</p></li>
+<li><label class="ck"><input type="checkbox" id="t11-4">Check the tags on Docker Hub</label>
+<p class="see"><b>You should see:</b> <code>latest</code>, the SHA and <code>v1.0.0</code>. Hover over them: <code>v1.0.0</code> and <code>latest</code> show the same digest, because they are one image.</p></li>
+</ol>
+<details><summary><b>Challenge</b> <span class="opt">optional</span>: build the image only after the tests pass</summary>
+<p>Right now <code>ci.yml</code> and <code>docker.yml</code> run side by side. Move the Docker job into <code>ci.yml</code> and make it wait with <code>needs</code>. Add it at the end, at the same indent as <code>build-and-test</code>, copy the four steps from <code>docker.yml</code>, add <code>tags: [ 'v*' ]</code> under <code>push:</code>, then delete <code>docker.yml</code>.</p>
+<div class="codebox"><div class="fn">end of .github/workflows/ci.yml</div><pre><code>  docker:
+    needs: build-and-test             <span class="c"># start only after tests pass</span>
+    if: github.event_name == 'push'   <span class="c"># images for pushes, not for PRs</span>
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/static-web
+    steps:
+      <span class="c"># ... the same steps as docker.yml ...</span></code></pre></div>
+</details>
+</div>
+</section>
+
+<section id="wrap">
+<h2>Wrap-up</h2>
+<h3 style="font-size:24px;margin:18px 0 8px">Hand in</h3>
+<p>Take one screenshot of each and put them in one PDF with your name and roll number.</p>
+<ol class="steps">
+<li><label class="ck"><input type="checkbox" id="sub-1">A green CI run showing the <b>website</b> artifact (Task 2)</label></li>
+<li><label class="ck"><input type="checkbox" id="sub-2">Your pull request with the red ✗ and "Merging is blocked" (Task 3)</label></li>
+<li><label class="ck"><input type="checkbox" id="sub-3">The Secrets and Variables page with <code>DOCKERHUB_TOKEN</code> and <code>DOCKERHUB_USERNAME</code>. Values are hidden, so this is safe (Tasks 8–9)</label></li>
+<li><label class="ck"><input type="checkbox" id="sub-4">A green Docker CI run with step 3 open showing <code>***</code> (Task 10)</label></li>
+<li><label class="ck"><input type="checkbox" id="sub-5">Docker Hub tags page with <code>latest</code>, the SHA and <code>v1.0.0</code> (Task 11)</label></li>
+<li><label class="ck"><input type="checkbox" id="sub-6">Your notebook answers from Tasks 4 and 6</label></li>
+</ol>
+
+<h3 style="font-size:24px;margin:30px 0 8px">If something goes wrong</h3>
+<table class="stack">
+<thead><tr><th>You see</th><th>Why</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>Nothing appears in the Actions tab</td><td>The file is not in <code>.github/workflows/</code>, or it ends in <code>.txt</code></td><td>Check the folder names and the <code>.yml</code> ending, then push again</td></tr>
+<tr><td><code>Invalid workflow file</code></td><td>YAML spacing is wrong (often a Tab)</td><td>Copy the file again with the Copy button</td></tr>
+<tr><td><code>Tag must be paired</code></td><td>A closing tag is missing in <code>index.html</code></td><td>Add it back (Task 2.6)</td></tr>
+<tr><td><code>expected … actual …</code> in Unit tests</td><td><code>greet()</code> no longer gives "Hello, Ali!"</td><td>Make the code and the test agree</td></tr>
+<tr><td><code>build-and-test</code> not found in branch protection</td><td>The workflow hasn't run yet, or the job name differs</td><td>Push once so it runs, check the spelling</td></tr>
+<tr><td><code>GH006: Protected branch update failed</code></td><td>You pushed straight to protected <code>main</code></td><td>Push a branch and open a pull request</td></tr>
+<tr><td><code>invalid reference format</code> in step 2</td><td>The <code>DOCKERHUB_USERNAME</code> variable is missing, misspelled or has capitals</td><td>Fix it under <b>Variables</b> (not Secrets), then <span class="ui">Re-run jobs</span></td></tr>
+<tr><td><code>Password required</code> or <code>Username and password required</code> in step 3</td><td>The secret or variable name doesn't match, or it was saved on the wrong tab</td><td>Names must be exactly <code>DOCKERHUB_TOKEN</code> (Secret) and <code>DOCKERHUB_USERNAME</code> (Variable)</td></tr>
+<tr><td><code>incorrect username or password</code></td><td>Token copied wrong, expired or deleted</td><td>Make a new token, <b>Update</b> the secret</td></tr>
+<tr><td><code>insufficient scopes</code> or <code>requested access to the resource is denied</code> in step 4</td><td>The token is Read-only, or the image name doesn't start with your username</td><td>New token with <b>Read &amp; Write</b>; check the variable</td></tr>
+<tr><td><code>failed to read dockerfile</code></td><td>The file is <code>Dockerfile.txt</code> or <code>dockerfile</code></td><td>Rename it to exactly <code>Dockerfile</code></td></tr>
+<tr><td><code>port is already allocated</code> on your PC</td><td>An old container uses that port</td><td><code>docker rm -f web-test from-hub</code>, or use another port</td></tr>
+</tbody></table>
+
+<h3 style="font-size:24px;margin:30px 0 8px">Cheat sheet</h3>
+<div class="two cheat">
+<div><h4>Git</h4><div class="codebox"><pre><code>git checkout -b my-branch
+git add .
+git commit -m "message"
+git push -u origin my-branch
+git checkout main
+git pull
+git log --oneline -1
+git tag v1.0.0
+git push origin v1.0.0</code></pre></div></div>
+<div><h4>Docker</h4><div class="codebox"><pre><code>docker build -t name:tag .
+docker tag name:tag name:newtag
+docker images name
+docker push --all-tags user/name
+docker run -d -p 8080:80 --name x image
+docker rm -f x</code></pre></div></div>
+<div><h4>Workflow words</h4><ul><li><code>on</code> when to run</li><li><code>jobs</code> what to do</li><li><code>runs-on</code> which machine</li><li><code>steps</code> the list of steps</li><li><code>uses</code> a ready-made action</li><li><code>run</code> a command</li><li><code>with</code> inputs for an action</li><li><code>env</code> variables for the job</li><li><code>if</code> run only when true</li><li><code>needs</code> wait for another job</li></ul></div>
+<div><h4>Values GitHub fills in</h4><ul><li><code>${{ github.sha }}</code> commit ID</li><li><code>${{ github.ref_name }}</code> branch or tag name</li><li><code>${{ vars.NAME }}</code> a Variable</li><li><code>${{ secrets.NAME }}</code> a Secret</li></ul></div>
+</div>
+
+<h3 style="font-size:24px;margin:30px 0 8px">Quick quiz</h3>
+<style>
+.q{background:var(--card);border-radius:12px;padding:14px 16px;margin:10px 0}
+.q p{margin:0 0 8px;font-weight:600}
+.q .opts{display:grid;gap:6px}
+.q button{font:15px Inter,sans-serif;text-align:left;min-height:44px;padding:8px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.q button.ok{border-color:var(--ok);background:var(--okbg)}.q button.bad{border-color:var(--bad);background:var(--badbg)}
+.q .fb{font-weight:400;color:var(--mut);margin:8px 0 0;font-size:15px}
+</style>
+<div id="quiz"></div>
+
+<h3 style="font-size:24px;margin:30px 0 8px">After the course</h3>
+<p style="margin-bottom:40px">The token expires by itself after 30 days. To remove it sooner: Docker Hub → <span class="ui">Account settings</span> → <span class="ui">Personal access tokens</span> → delete <code>github-actions-static-web</code>. Then delete the <code>DOCKERHUB_TOKEN</code> secret in GitHub.</p>
+</section>
+
+<script>
+{
+const KEY = 'ci-docker-lab-v1';
+let st = { done: {}, gh: '', dh: '' };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') st = Object.assign(st, s); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const cleanGh = v => String(v || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 39);
+const cleanDh = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
+
+$$('label.ck').forEach(l => { const sp = document.createElement('span'); [...l.childNodes].filter(n => n.nodeName !== 'INPUT').forEach(n => sp.append(n)); l.append(sp); });
+const boxes = $$('main input[type=checkbox]');
+function progress() {
+  const n = boxes.filter(b => b.checked).length;
+  $('#progtxt').textContent = n + ' / ' + boxes.length;
+  $('#progbar').style.width = (boxes.length ? n / boxes.length * 100 : 0) + '%';
+}
+function names() {
+  const gh = st.gh || 'YOUR-GITHUB-USER', dh = st.dh || 'YOUR-DOCKERHUB-USER';
+  $$('.u.gh').forEach(e => e.textContent = gh);
+  $$('.u.dh').forEach(e => e.textContent = dh);
+}
+function apply() {
+  boxes.forEach(b => { b.checked = !!st.done[b.id]; b.closest('li')?.classList.toggle('done', b.checked); });
+  $('#ghuser').value = st.gh || ''; $('#dhuser').value = st.dh || '';
+  names(); progress();
+}
+boxes.forEach(b => b.addEventListener('change', () => {
+  st.done[b.id] = b.checked; b.closest('li')?.classList.toggle('done', b.checked); save(); progress();
+}));
+$('#ghuser').addEventListener('input', e => { st.gh = cleanGh(e.target.value); names(); save(); });
+$('#dhuser').addEventListener('input', e => { st.dh = cleanDh(e.target.value); names(); save(); });
+$('#ghuser').addEventListener('change', e => { e.target.value = st.gh; });
+$('#dhuser').addEventListener('change', e => { e.target.value = st.dh; });
+
+/* Copy buttons */
+$$('.codebox').forEach(cb => {
+  const pre = cb.querySelector('pre'); if (!pre) return;
+  if (!cb.querySelector('.fn')) cb.classList.add('nofn');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'cp'; b.textContent = 'Copy';
+  b.addEventListener('click', async () => {
+    const txt = pre.innerText.replace(/\n$/, '');
+    try { await navigator.clipboard.writeText(txt); b.textContent = 'Copied'; }
+    catch (e) {
+      const r = document.createRange(); r.selectNodeContents(pre);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Press Ctrl+C';
+    }
+    setTimeout(() => b.textContent = 'Copy', 1800);
+  });
+  cb.append(b);
+});
+
+/* Pipeline simulators */
+function makeSim(el, cfg) {
+  let cur = 0, busy = false;
+  const row1 = document.createElement('div'); row1.className = 'row';
+  const lab = document.createElement('span'); lab.textContent = cfg.ask; row1.append(lab);
+  const btns = cfg.sc.map((s, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = s.label;
+    b.setAttribute('aria-pressed', String(i === 0));
+    b.addEventListener('click', () => { if (busy) return; cur = i; btns.forEach((x, j) => x.setAttribute('aria-pressed', String(j === i))); reset(); });
+    row1.append(b); return b;
+  });
+  const row2 = document.createElement('div'); row2.className = 'row';
+  const go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.textContent = cfg.go; row2.append(go);
+  const sg = document.createElement('div'); sg.className = 'stages';
+  const cells = cfg.stages.map(n => { const d = document.createElement('div'); d.className = 'stg'; d.append(n); const i = document.createElement('i'); d.append(i); sg.append(d); return d; });
+  const out = document.createElement('div'); out.className = 'simout'; out.setAttribute('aria-live', 'polite');
+  el.append(row1, row2, sg, out);
+  const set = (c, k, t) => { c.className = 'stg' + (k ? ' ' + k : ''); c.querySelector('i').textContent = t; };
+  function reset() { cells.forEach(c => set(c, '', 'waiting')); out.className = 'simout'; out.textContent = cfg.hint; }
+  reset();
+  go.addEventListener('click', () => {
+    if (busy) return; busy = true; go.disabled = true; reset();
+    const s = cfg.sc[cur]; let i = 0, failed = false;
+    const tick = () => {
+      if (i >= cells.length) {
+        out.className = 'simout ' + (failed ? 'bad' : 'ok'); out.innerHTML = s.msg();
+        busy = false; go.disabled = false; return;
+      }
+      const c = cells[i], r = failed ? 'skip' : s.res[i];
+      if (r === 'skip') { set(c, 'skip', failed ? 'skipped' : (cfg.skipText || 'skipped')); i++; setTimeout(tick, 150); return; }
+      set(c, 'run', 'running…');
+      setTimeout(() => { if (r === 'bad') { set(c, 'bad', 'failed ✗'); failed = true; } else set(c, 'ok', 'passed ✓'); i++; tick(); }, 650);
+    };
+    tick();
+  });
+}
+const user = () => st.dh || 'you';
+makeSim($('#simA'), {
+  ask: 'What do you push?', go: 'Push and run', hint: 'Pick what you push, predict the result, then press Push and run.',
+  stages: ['Check out code', 'Set up Node.js', 'Static analysis', 'Unit tests', 'Build dist', 'Upload artifact'],
+  sc: [
+    { label: 'Good code', res: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok'], msg: () => '<b>All 6 steps passed.</b> Artifact <code>website</code> uploaded. Status check ✓ green: the pull request can be merged.' },
+    { label: 'Missing </h1>', res: ['ok', 'ok', 'bad'], msg: () => '<b>Failed at static analysis:</b> <code>Tag must be paired, missing: [ &lt;/h1&gt; ]</code>. The tests, build and upload were skipped, so there is no artifact. Status check ✗ red: merge blocked.' },
+    { label: 'Greeting changed to "Hi"', res: ['ok', 'ok', 'ok', 'bad'], msg: () => '<b>Failed at unit tests:</b> <code>expected: \'Hello, Ali!\' actual: \'Hi, Ali!\'</code>. HTMLHint passed because the HTML is fine; only the test caught the wrong answer. No artifact. Status check ✗ red.' }
+  ]
+});
+makeSim($('#simB'), {
+  ask: 'Which situation?', go: 'Run Docker CI', hint: 'Pick a situation, guess which step fails, then press Run Docker CI.', skipText: 'skipped · not a tag',
+  stages: ['1. Check out code', '2. Build image', '2b. Version tag', '3. Log in', '4. Push'],
+  sc: [
+    { label: 'Push to main, all set', res: ['ok', 'ok', 'skip', 'ok', 'ok'], msg: () => '<b>Done.</b> Pushed <code>' + user() + '/static-web:latest</code> and <code>' + user() + '/static-web:&lt;commit SHA&gt;</code>. Step 2b was skipped because this was not a tag push.' },
+    { label: 'Push tag v1.0.0', res: ['ok', 'ok', 'ok', 'ok', 'ok'], msg: () => '<b>Done.</b> Three tags pushed: <code>latest</code>, the SHA and <code>v1.0.0</code>, all on one image.' },
+    { label: 'Forgot the username variable', res: ['ok', 'bad'], msg: () => '<b>Failed at build:</b> <code>invalid tag "/static-web:latest": invalid reference format</code>. The variable was empty, so the image name started with "/". Add <code>DOCKERHUB_USERNAME</code> under <b>Variables</b>.' },
+    { label: 'Forgot the token secret', res: ['ok', 'ok', 'skip', 'bad'], msg: () => '<b>Failed at log in:</b> <code>Error: Password required</code>. The secret <code>DOCKERHUB_TOKEN</code> does not exist, so the password was empty.' },
+    { label: 'Token is Read-only', res: ['ok', 'ok', 'skip', 'ok', 'bad'], msg: () => '<b>Failed at push:</b> <code>unauthorized: access token has insufficient scopes</code>. Login worked, but a Read-only token cannot upload. Make a new <b>Read &amp; Write</b> token and update the secret.' }
+  ]
+});
+
+/* Quiz */
+const Q = [
+  { q: 'HTMLHint finds a missing </h1>. What kind of check is that?', o: ['Unit test', 'Static code analysis', 'Docker build'], a: 1, e: 'It reads the code without running it: static code analysis.' },
+  { q: 'What does runs-on: ubuntu-latest mean?', o: ['Our lab PCs must run Ubuntu', 'GitHub lends a fresh Linux machine to run the job', 'The image is based on Ubuntu'], a: 1, e: 'The runner is GitHub\'s machine in the cloud. Your own PC can be Windows.' },
+  { q: 'A pull request shows a red ✗ on a required check. What happens?', o: ['It merges anyway', 'Merging is blocked until a new push makes the check green', 'GitHub fixes the code'], a: 1, e: 'Branch protection keeps Merge locked until the required check passes.' },
+  { q: 'Which tag tells you exactly which commit an image came from?', o: ['latest', 'The commit SHA', 'Any tag'], a: 1, e: 'The SHA tag never moves and names one commit. latest moves on every build.' },
+  { q: 'Why is the Docker Hub token a GitHub Secret and not written in docker.yml?', o: ['Files in the repo can be read by others and stay in Git history', 'YAML cannot hold long text', 'Docker Hub requires it'], a: 0, e: 'Secrets are encrypted and hidden as *** in logs. Files are visible and history keeps them.' },
+  { q: 'The same secret name exists at repository and environment level. A job uses that environment. Which value does it get?', o: ['Repository', 'Organization', 'Environment'], a: 2, e: 'The most specific level wins: environment, then repository, then organization.' }
+];
+const qz = $('#quiz');
+Q.forEach((it, n) => {
+  const d = document.createElement('div'); d.className = 'q';
+  const p = document.createElement('p'); p.textContent = (n + 1) + '. ' + it.q; d.append(p);
+  const opts = document.createElement('div'); opts.className = 'opts'; d.append(opts);
+  const fb = document.createElement('p'); fb.className = 'fb';
+  it.o.forEach((t, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.addEventListener('click', () => {
+      opts.querySelectorAll('button').forEach(x => x.classList.remove('ok', 'bad'));
+      b.classList.add(i === it.a ? 'ok' : 'bad');
+      fb.textContent = (i === it.a ? 'Right. ' : 'Not quite. ') + it.e;
+    });
+    opts.append(b);
+  });
+  d.append(fb); qz.append(d);
+});
+
+/* Keep ticks across page updates */
+function start(d) { if (d && typeof d === 'object' && d.done) st = Object.assign(st, d); apply(); }
+const h = window.claude?.hot;
+h?.snapshot?.(() => st);
+if (h?.ready) h.ready(start); else start(h?.data ?? {});
+apply();
+}
+</script>
+</div>
+</main>
+</body>
+</html>
